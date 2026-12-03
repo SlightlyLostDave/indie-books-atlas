@@ -1,5 +1,4 @@
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
 import { createPublicClient } from "@/lib/supabase/public";
 import type { PublicStore, StoreFeatureCollection } from "@/lib/types";
 
@@ -11,7 +10,7 @@ import type { PublicStore, StoreFeatureCollection } from "@/lib/types";
  */
 export async function getStoresGeoJSON(): Promise<StoreFeatureCollection | null> {
   try {
-    const supabase = await createClient();
+    const supabase = createPublicClient();
     const { data, error } = await supabase.rpc("stores_geojson");
 
     if (error) {
