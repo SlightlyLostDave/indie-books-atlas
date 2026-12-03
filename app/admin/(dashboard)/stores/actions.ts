@@ -3,8 +3,16 @@
 import { revalidatePath } from "next/cache";
 import * as storesDal from "@/lib/admin/stores";
 import { storeEditSchema, setPermanentlyClosedSchema } from "@/lib/admin/schemas";
+import { ChangeLogWriteError } from "@/lib/admin/changeLog";
 
-type ActionResult = { success: true } | { success: false; error: string };
+/**
+ * `saved: true` on a failure means the store row was written but its
+ * change_log row wasn't (the two writes aren't one transaction), so the UI
+ * must not say "nothing was changed".
+ */
+type ActionResult =
+  | { success: true }
+  | { success: false; error: string; saved?: boolean };
 
 function revalidateStoreSurfaces(slug: string) {
   revalidatePath("/admin/stores");
@@ -15,6 +23,18 @@ function revalidateStoreSurfaces(slug: string) {
   // (e.g. verification) needs this too.
   revalidatePath("/");
   revalidatePath("/api/stores-geojson");
+}
+
+function failure(slug: string, err: unknown, fallback: string): ActionResult {
+  if (err instanceof ChangeLogWriteError) {
+    revalidateStoreSurfaces(slug);
+    return {
+      success: false,
+      saved: true,
+      error: `The change was saved, but its change-log entry wasn't: ${err.message}`,
+    };
+  }
+  return { success: false, error: err instanceof Error ? err.message : fallback };
 }
 
 export async function updateStoreAction(
@@ -31,7 +51,7 @@ export async function updateStoreAction(
     revalidateStoreSurfaces(slug);
     return { success: true };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : "Update failed" };
+    return failure(slug, err, "Update failed");
   }
 }
 
@@ -44,7 +64,7 @@ export async function toggleVerifiedAction(
     revalidateStoreSurfaces(slug);
     return { success: true };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : "Update failed" };
+    return failure(slug, err, "Update failed");
   }
 }
 
@@ -54,7 +74,7 @@ export async function clearNeedsReviewAction(slug: string): Promise<ActionResult
     revalidateStoreSurfaces(slug);
     return { success: true };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : "Update failed" };
+    return failure(slug, err, "Update failed");
   }
 }
 
@@ -72,7 +92,7 @@ export async function setPermanentlyClosedAction(
     revalidateStoreSurfaces(slug);
     return { success: true };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : "Update failed" };
+    return failure(slug, err, "Update failed");
   }
 }
 
@@ -82,7 +102,7 @@ export async function softDeleteStoreAction(slug: string): Promise<ActionResult>
     revalidateStoreSurfaces(slug);
     return { success: true };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : "Delete failed" };
+    return failure(slug, err, "Delete failed");
   }
 }
 
@@ -92,6 +112,6 @@ export async function restoreStoreAction(slug: string): Promise<ActionResult> {
     revalidateStoreSurfaces(slug);
     return { success: true };
   } catch (err) {
-    return { success: false, error: err instanceof Error ? err.message : "Restore failed" };
+    return failure(slug, err, "Restore failed");
   }
 }

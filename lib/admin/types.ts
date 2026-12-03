@@ -92,3 +92,17 @@ export interface StoresListFilters {
 export interface ChangeLogDiff {
   [field: string]: { from: unknown; to: unknown };
 }
+
+/**
+ * One `change_log` row as the admin reads it. `operation` and `source` are
+ * open strings: the pipeline writes them too, and may use values the admin
+ * doesn't know. `diff` is `{field:{from,to}}` for an update, a full snapshot
+ * for an insert and `{reason}` for a flag (SUPABASE_SCHEMA.md), so it's
+ * narrowed where it's displayed.
+ */
+export interface ChangeLogEntry {
+  operation: string;
+  source: string;
+  diff: unknown;
+  created_at: string;
+}

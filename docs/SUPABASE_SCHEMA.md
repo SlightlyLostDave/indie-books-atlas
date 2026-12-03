@@ -110,7 +110,7 @@ produces a row here.
 |---|---|---|
 | `store_id` | FK → `stores.id` | |
 | `operation` | text | One of: `insert, update, flag_review` |
-| `source` | text | Which job/source triggered the write |
+| `source` | enum `data_source_type` | Which source triggered the write: one of `manual, ciba, alq, google_places, osm, wikidata, community_submission`. Admin edits log as `manual`; there is no `admin` value, and inserting one fails |
 | `diff` | jsonb | See shapes below |
 | `created_at` | timestamptz | |
 
@@ -161,7 +161,10 @@ manual > ciba > alq > google_places > osm > wikidata > community_submission
 - This document is derived from pipeline code/docs, **not** from `information_schema` or actual
   DDL — column types marked here are best-effort inference, not guaranteed exact (e.g. `id`
   type, nullability details beyond what's explicitly enforced in pipeline code).
-- No enum types, CHECK constraints, or DB-level triggers exist for the "controlled vocabulary"
+- `change_log.source` **is** a Postgres enum (`data_source_type`); it was first documented here as
+  free text, which let an invalid `"admin"` value ship. Check the live schema before writing to
+  any `source` column.
+- No CHECK constraints or DB-level triggers exist for the "controlled vocabulary"
   and "immutable field" rules described above — they're enforced only in this pipeline's
   application code. If the frontend also writes to `stores`, it must independently respect
   `slug`/`is_permanently_closed` immutability and the `specialty_tags` vocabulary.
