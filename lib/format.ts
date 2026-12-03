@@ -48,3 +48,20 @@ const SYNC_DATE_FORMAT = new Intl.DateTimeFormat("en-CA", {
 export function formatSyncDate(date: Date | string): string {
   return SYNC_DATE_FORMAT.format(typeof date === "string" ? new Date(date) : date);
 }
+
+const LOG_TIME_FORMAT = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "America/Toronto",
+});
+
+/** A change-log timestamp → "2026-11-21 14:05" (Eastern time, 24h). */
+export function formatLogTime(date: Date | string): string {
+  const parts = LOG_TIME_FORMAT.formatToParts(typeof date === "string" ? new Date(date) : date);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+}

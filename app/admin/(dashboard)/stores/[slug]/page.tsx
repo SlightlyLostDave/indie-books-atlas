@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getStoreBySlug } from "@/lib/admin/stores";
 import { StoreEditForm } from "@/components/admin/StoreEditForm";
 import { StoreStatusActions } from "@/components/admin/StoreStatusActions";
+import { StoreChangeLog, StoreChangeLogLoading } from "@/components/admin/StoreChangeLog";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { StatusMark, storeStatuses } from "@/components/admin/StatusMark";
 import { sourceLabel } from "@/components/admin/labels";
@@ -84,6 +86,10 @@ export default async function AdminStoreDetailPage({ params }: PageProps) {
       <div className="mt-(--gap-block)">
         <StoreEditForm store={store} aside={<StoreStatusActions store={store} />} />
       </div>
+
+      <Suspense fallback={<StoreChangeLogLoading />}>
+        <StoreChangeLog storeId={store.id} />
+      </Suspense>
 
       <section aria-labelledby="preview-heading" className="mt-(--gap-section) max-w-[60rem]">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t-2 border-ink pt-3">
