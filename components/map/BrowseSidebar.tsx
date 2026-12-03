@@ -594,8 +594,7 @@ export default function BrowseSidebar({
           with ALQ coming for Quebec. It diffs against what&apos;s already
           stored every week, refreshes hours and phone numbers from Google
           Places monthly, and writes to Supabase Postgres with PostGIS. Every
-          record carries a completeness score, and a person verifies each store
-          before it appears. The map queries it live.
+          record carries a completeness score. The map queries it live.
         </p>
         <DataFreshness
           syncedAt={lastSyncedAt}

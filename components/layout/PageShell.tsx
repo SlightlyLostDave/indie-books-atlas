@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
-import Link from "next/link";
-import Footer from "@/components/layout/Footer";
-import ThemeToggle from "@/components/layout/ThemeToggle";
-import { PlateMark } from "@/components/ui/icons";
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+import Footer from '@/components/layout/Footer';
+import ThemeToggle from '@/components/layout/ThemeToggle';
+import { PlateMark } from '@/components/ui/icons';
 
 export interface Crumb {
   label: string;
@@ -17,7 +17,7 @@ interface PageShellProps {
 }
 
 const quietLink =
-  "text-ink-dim no-underline transition-colors duration-(--dur-quick) hover:text-moss";
+  'text-ink-dim no-underline transition-colors duration-(--dur-quick) hover:text-moss';
 
 /**
  * The shared frame for content routes (/stores/[slug], /about, /submit and
@@ -57,16 +57,26 @@ export default function PageShell({ crumbs = [], children }: PageShellProps) {
               {crumbs.map((crumb, i) => {
                 const isCurrent = i === crumbs.length - 1;
                 return (
-                  <li key={`${i}-${crumb.label}`} className="flex min-w-0 items-center gap-1.5">
+                  <li
+                    key={`${i}-${crumb.label}`}
+                    className="flex min-w-0 items-center gap-1.5"
+                  >
                     <span aria-hidden="true">›</span>
                     {crumb.href && !isCurrent ? (
-                      <Link href={crumb.href} className={`truncate ${quietLink}`}>
+                      <Link
+                        href={crumb.href}
+                        className={`truncate ${quietLink}`}
+                      >
                         {crumb.label}
                       </Link>
                     ) : (
                       <span
-                        aria-current={isCurrent ? "page" : undefined}
-                        className={isCurrent ? "truncate text-ink" : "truncate text-ink-dim"}
+                        aria-current={isCurrent ? 'page' : undefined}
+                        className={
+                          isCurrent
+                            ? 'truncate text-ink'
+                            : 'truncate text-ink-dim'
+                        }
                       >
                         {crumb.label}
                       </span>
@@ -78,9 +88,9 @@ export default function PageShell({ crumbs = [], children }: PageShellProps) {
           </nav>
 
           <div className="flex shrink-0 items-center gap-5 text-ui">
-            <Link href="/about" className={`hidden md:inline ${quietLink}`}>
+            {/* <Link href="/about" className={`hidden md:inline ${quietLink}`}>
               About
-            </Link>
+            </Link> */}
             <Link href="/submit" className={`hidden md:inline ${quietLink}`}>
               Suggest a store
             </Link>

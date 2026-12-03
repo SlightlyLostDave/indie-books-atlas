@@ -1,9 +1,10 @@
-import Link from "next/link";
-import { cn } from "@/lib/utils";
+import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 const YEAR = new Date().getFullYear();
 
-const quietLink = "text-ink-dim no-underline transition-colors duration-(--dur-quick) hover:text-moss";
+const quietLink =
+  'text-ink-dim no-underline transition-colors duration-(--dur-quick) hover:text-moss';
 
 /**
  * The atlas credits: the same four links wherever they appear. On the home
@@ -14,11 +15,11 @@ export function CreditLinks({ className }: { className?: string }) {
   return (
     <nav aria-label="About this atlas" className={className}>
       <ul className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-        <li>
+        {/* <li>
           <Link href="/about" className={quietLink}>
             About
           </Link>
-        </li>
+        </li> */}
         <li>
           <Link href="/submit" className={quietLink}>
             Suggest a store
@@ -35,7 +36,12 @@ export function CreditLinks({ className }: { className?: string }) {
           </a>
         </li>
         <li>
-          <a href="https://davebeach.me" target="_blank" rel="noopener noreferrer" className={quietLink}>
+          <a
+            href="https://davebeach.me"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={quietLink}
+          >
             Built by Dave Beach ↗
           </a>
         </li>
@@ -45,7 +51,11 @@ export function CreditLinks({ className }: { className?: string }) {
 }
 
 export function Imprint({ className }: { className?: string }) {
-  return <p className={cn("text-ink-quiet", className)}>© {YEAR} Indie Books Atlas</p>;
+  return (
+    <p className={cn('text-ink-quiet', className)}>
+      © {YEAR} Indie Books Atlas
+    </p>
+  );
 }
 
 /** The page shell's colophon, under a neatline. */
