@@ -600,12 +600,12 @@ export default function BrowseSidebar({
           syncedAt={lastSyncedAt}
           className="mt-3 text-[0.8125rem]"
         />
-        <Link
+        {/* <Link
           href="/about"
           className={cn(linkClass, 'mt-2.5 inline-block text-ui')}
         >
           How this works →
-        </Link>
+        </Link> */}
       </section>
     </div>
   );
