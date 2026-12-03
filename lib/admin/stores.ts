@@ -247,8 +247,7 @@ export async function setPermanentlyClosed(
   await writeChangeLog(
     before.id,
     "update",
-    { ...buildDiff(before, { is_permanently_closed: value }) },
-    "admin",
+    buildDiff(before, { is_permanently_closed: value }),
   );
 
   if (reason) {

@@ -238,7 +238,7 @@ export function StoreEditForm({ store, aside }: { store: AdminStoreRow; aside?: 
   function onSubmit(values: StoreEditInput) {
     setSaveError(null);
     startTransition(async () => {
-      let result: { success: boolean; error?: string };
+      let result: { success: boolean; error?: string; saved?: boolean };
       try {
         result = await updateStoreAction(store.slug, values);
       } catch {
@@ -246,6 +246,14 @@ export function StoreEditForm({ store, aside }: { store: AdminStoreRow; aside?: 
       }
       if (result.success) {
         toast.success("Changes saved");
+        router.refresh();
+      } else if (result.saved) {
+        // The store row was written; only its change-log entry failed.
+        // Saving again would just repeat the edit, so don't offer it.
+        toast.warning("Changes saved, but not logged", {
+          description: result.error,
+          duration: 10000,
+        });
         router.refresh();
       } else {
         const reason = result.error || "No reason was given.";

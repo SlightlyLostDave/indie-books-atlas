@@ -4,15 +4,30 @@ import { requireAdminAction } from "@/lib/admin/auth";
 import type { ChangeLogDiff, ChangeLogEntry } from "@/lib/admin/types";
 
 /**
+ * Thrown when the `stores` write already succeeded but its `change_log` row
+ * didn't. The two writes aren't one transaction, so callers must not report
+ * this as "nothing changed".
+ */
+export class ChangeLogWriteError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ChangeLogWriteError";
+  }
+}
+
+/**
  * Every admin write to `stores` also writes a `change_log` row, matching
  * the pipeline's existing audit-trail convention (insert/update/flag_review
  * operations, `diff` shaped as `{"field": {"from": ..., "to": ...}}`).
+ *
+ * `source` is the Postgres enum `data_source_type` (manual, ciba, alq,
+ * google_places, osm, wikidata, community_submission). A person's edit in the
+ * admin is `manual`: the top of the source priority. There is no `admin` value.
  */
 export async function writeChangeLog(
   storeId: string | number,
   operation: "insert" | "update" | "flag_review",
   diff: ChangeLogDiff | { reason: string },
-  source: "admin" = "admin",
 ) {
   if (Object.keys(diff).length === 0) {
     return;
@@ -22,12 +37,12 @@ export async function writeChangeLog(
   const { error } = await supabase.from("change_log").insert({
     store_id: storeId,
     operation,
-    source,
+    source: "manual",
     diff,
   });
 
   if (error) {
-    throw new Error(`Failed to write change_log: ${error.message}`);
+    throw new ChangeLogWriteError(error.message);
   }
 }
 

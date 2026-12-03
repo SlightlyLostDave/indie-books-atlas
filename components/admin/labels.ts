@@ -3,7 +3,6 @@
  * values (lib/admin/types.ts) are unchanged.
  */
 const SOURCE_LABELS: Record<string, string> = {
-  admin: "Admin",
   manual: "Manual",
   ciba: "CIBA",
   alq: "ALQ",

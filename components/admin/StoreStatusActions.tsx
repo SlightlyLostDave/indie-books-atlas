@@ -29,7 +29,7 @@ import { StatusMark } from "@/components/admin/StatusMark";
 import { formatSyncDate } from "@/lib/format";
 import type { AdminStoreRow } from "@/lib/admin/types";
 
-type ActionResult = { success: boolean; error?: string };
+type ActionResult = { success: boolean; error?: string; saved?: boolean };
 type ActionKey = "verified" | "review" | "closed" | "deleted";
 
 /**
@@ -138,6 +138,10 @@ export function StoreStatusActions({ store }: { store: AdminStoreRow }) {
       }
       if (result.success) {
         toast.success(success.title, success.description ? { description: success.description } : undefined);
+        router.refresh();
+      } else if (result.saved) {
+        // The store row was written; only its change-log entry failed.
+        toast.warning(`${success.title}, but not logged`, { description: result.error, duration: 10000 });
         router.refresh();
       } else {
         const message = result.error || "No reason was given.";
