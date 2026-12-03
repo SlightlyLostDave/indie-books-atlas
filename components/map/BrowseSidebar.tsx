@@ -1,6 +1,12 @@
 'use client';
 
-import { useId, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useId,
+  useMemo,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import Link from 'next/link';
 import DataFreshness from '@/components/layout/DataFreshness';
 import {
@@ -26,8 +32,6 @@ interface BrowseSidebarProps {
   /** The stores passing the current filters (what the map shows). */
   filtered: StoreFeature[];
   filters: BrowseFilters;
-  /** Every public store, mapped or not; `null` when it isn't known. */
-  recordedCount: number | null;
   onFiltersChange: (filters: BrowseFilters) => void;
   onSelectStore: (slug: string) => void;
   lastSyncedAt: string | null;
@@ -37,7 +41,8 @@ interface BrowseSidebarProps {
 const MAX_MATCHES = 8;
 
 /** Section heads: the reading face, set small and slightly open (the plate's index). */
-const sectionHead = 'font-sans text-[0.8125rem] leading-none font-semibold tracking-[0.04em] text-ink';
+const sectionHead =
+  'font-sans text-[0.8125rem] leading-none font-semibold tracking-[0.04em] text-ink';
 const note = 'text-meta text-ink-quiet';
 
 /** One gazetteer line: a control, the name, dot leaders and a count. */
@@ -54,7 +59,8 @@ const nameClass = cn(
 );
 
 /** The map's book glyph, for the legend (lib/map/symbols.ts draws the same path). */
-const BOOK_PATH = 'M-6 -3.2C-4 -4.6 -1.6 -4.4 0 -3C1.6 -4.4 4 -4.6 6 -3.2V3.6C4 2.4 1.6 2.6 0 3.8C-1.6 2.6 -4 2.4 -6 3.6Z';
+const BOOK_PATH =
+  'M-6 -3.2C-4 -4.6 -1.6 -4.4 0 -3C1.6 -4.4 4 -4.6 6 -3.2V3.6C4 2.4 1.6 2.6 0 3.8C-1.6 2.6 -4 2.4 -6 3.6Z';
 function LegendBook() {
   return (
     <>
@@ -65,7 +71,12 @@ function LegendBook() {
 }
 
 function Leader() {
-  return <span aria-hidden="true" className="mb-[0.3em] min-w-4 flex-1 border-b border-dotted border-ink-faint" />;
+  return (
+    <span
+      aria-hidden="true"
+      className="mb-[0.3em] min-w-4 flex-1 border-b border-dotted border-ink-faint"
+    />
+  );
 }
 
 function Count({ n }: { n: number }) {
@@ -80,7 +91,6 @@ export default function BrowseSidebar({
   features,
   filtered,
   filters,
-  recordedCount,
   onFiltersChange,
   onSelectStore,
   lastSyncedAt,
@@ -103,20 +113,33 @@ export default function BrowseSidebar({
   // Only the tags actually in use, most common first (AUDIT, Content reality).
   const tagsInUse = useMemo(() => {
     const all = specialtyCounts(features);
-    return Object.keys(all).sort((a, b) => all[b] - all[a] || a.localeCompare(b));
+    return Object.keys(all).sort(
+      (a, b) => all[b] - all[a] || a.localeCompare(b),
+    );
   }, [features]);
-  const tagged = useMemo(() => features.filter((f) => specialtiesOf(f.properties).length > 0).length, [features]);
-  const withHours = useMemo(() => features.filter((f) => f.properties.hours_raw).length, [features]);
+  const tagged = useMemo(
+    () => features.filter((f) => specialtiesOf(f.properties).length > 0).length,
+    [features],
+  );
+  const withHours = useMemo(
+    () => features.filter((f) => f.properties.hours_raw).length,
+    [features],
+  );
 
   // With a search that finds nothing here, how many it would find with the
   // province and specialty filters lifted: the way to widen a zero result.
   const scoped = filters.province !== null || filters.specialties.length > 0;
   const elsewhere = useMemo(() => {
     if (!query || !scoped) return 0;
-    return filterFeatures(features, { query, province: null, specialties: [] }).length;
+    return filterFeatures(features, { query, province: null, specialties: [] })
+      .length;
   }, [features, query, scoped]);
   const scopeWords = [
-    filters.province === UNPLACED ? 'among unplaced stores' : filters.province ? `in ${provinceName(filters.province)}` : null,
+    filters.province === UNPLACED
+      ? 'among unplaced stores'
+      : filters.province
+        ? `in ${provinceName(filters.province)}`
+        : null,
     filters.specialties.length > 0
       ? `among ${filters.specialties.map((t) => specialtyLabel(t).toLowerCase()).join(' or ')} stores`
       : null,
@@ -133,16 +156,23 @@ export default function BrowseSidebar({
     return [...filtered].sort((a, b) => {
       const aStarts = fold(a.properties.name).startsWith(q) ? 0 : 1;
       const bStarts = fold(b.properties.name).startsWith(q) ? 0 : 1;
-      return aStarts - bStarts || a.properties.name.localeCompare(b.properties.name, 'en-CA');
+      return (
+        aStarts - bStarts ||
+        a.properties.name.localeCompare(b.properties.name, 'en-CA')
+      );
     });
   }, [filtered, query]);
 
-  const set = (patch: Partial<BrowseFilters>) => onFiltersChange({ ...filters, ...patch });
+  const set = (patch: Partial<BrowseFilters>) =>
+    onFiltersChange({ ...filters, ...patch });
   const widen = () => set({ province: null, specialties: [] });
 
   // Keyboard: Enter in Find opens the top match; the arrow keys move between
   // Find and the matches, as in a combobox's list.
-  const matchButtons = () => Array.from(matchList.current?.querySelectorAll<HTMLButtonElement>('button') ?? []);
+  const matchButtons = () =>
+    Array.from(
+      matchList.current?.querySelectorAll<HTMLButtonElement>('button') ?? [],
+    );
   const onFindKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && matches.length > 0) {
       e.preventDefault();
@@ -159,10 +189,20 @@ export default function BrowseSidebar({
     if (i < 0) return;
     e.preventDefault();
     if (e.key === 'ArrowUp' && i === 0) findRef.current?.focus();
-    else buttons[Math.max(0, Math.min(buttons.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus();
+    else
+      buttons[
+        Math.max(
+          0,
+          Math.min(buttons.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)),
+        )
+      ]?.focus();
   };
   const toggleSpecialty = (tag: string, on: boolean) =>
-    set({ specialties: on ? [...filters.specialties, tag] : filters.specialties.filter((t) => t !== tag) });
+    set({
+      specialties: on
+        ? [...filters.specialties, tag]
+        : filters.specialties.filter((t) => t !== tag),
+    });
 
   // Choosing a province shows its regional plate; choosing it again (or
   // "Show all") returns to the whole country.
@@ -224,24 +264,32 @@ export default function BrowseSidebar({
             {filtered.length === 0 ? (
               'none'
             ) : (
-              <span className="font-mono font-medium text-ink tabular-nums">{filtered.length.toLocaleString('en-CA')}</span>
+              <span className="font-mono font-medium text-ink tabular-nums">
+                {filtered.length.toLocaleString('en-CA')}
+              </span>
             )}{' '}
-            of <span className="font-mono tabular-nums">{total.toLocaleString('en-CA')}</span> mapped stores
+            of{' '}
+            <span className="font-mono tabular-nums">
+              {total.toLocaleString('en-CA')}
+            </span>{' '}
+            mapped stores
             <span aria-hidden="true"> · </span>
-            <button type="button" onClick={() => onFiltersChange({ query: '', province: null, specialties: [] })} className={linkClass}>
+            <button
+              type="button"
+              onClick={() =>
+                onFiltersChange({ query: '', province: null, specialties: [] })
+              }
+              className={linkClass}
+            >
               Clear all
             </button>
           </>
         ) : (
           <>
-            <span className="font-mono font-medium text-ink tabular-nums">{total.toLocaleString('en-CA')}</span> on the map
-            {recordedCount !== null && (
-              <>
-                {' · '}
-                <span className="font-mono font-medium text-ink tabular-nums">{recordedCount.toLocaleString('en-CA')}</span>{' '}
-                recorded
-              </>
-            )}
+            <span className="font-mono font-medium text-ink tabular-nums">
+              {total.toLocaleString('en-CA')}
+            </span>{' '}
+            on the map
           </>
         )}
       </p>
@@ -254,7 +302,10 @@ export default function BrowseSidebar({
           'has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-moss',
         )}
       >
-        <label htmlFor={`${ids}-find`} className="font-display text-[0.9375rem] text-ink-dim italic">
+        <label
+          htmlFor={`${ids}-find`}
+          className="font-display text-[0.9375rem] text-ink-dim italic"
+        >
           Find
         </label>
         <input
@@ -289,12 +340,15 @@ export default function BrowseSidebar({
             <div className="border-t border-line pt-2.5 text-ui text-ink-dim">
               <p>
                 <span className="font-display text-ink-quiet italic">
-                  No store or town {scopeWords || 'on the map'} matches &ldquo;{query}&rdquo;.
+                  No store or town {scopeWords || 'on the map'} matches &ldquo;
+                  {query}&rdquo;.
                 </span>
                 {elsewhere > 0 && (
                   <>
                     {' '}
-                    <span className="font-mono text-ink tabular-nums">{elsewhere}</span>{' '}
+                    <span className="font-mono text-ink tabular-nums">
+                      {elsewhere}
+                    </span>{' '}
                     {elsewhere === 1 ? 'does' : 'do'} elsewhere in Canada.
                   </>
                 )}
@@ -306,13 +360,20 @@ export default function BrowseSidebar({
                   </button>
                 )}
                 <Link href="/submit" className={linkClass}>
-                  {elsewhere > 0 ? 'Suggest a missing store' : 'Know it? Suggest a store'}
+                  {elsewhere > 0
+                    ? 'Suggest a missing store'
+                    : 'Know it? Suggest a store'}
                 </Link>
               </p>
             </div>
           ) : (
             <>
-              <ul ref={matchList} onKeyDown={onMatchKeyDown} aria-label="Matching stores" className="border-t border-line">
+              <ul
+                ref={matchList}
+                onKeyDown={onMatchKeyDown}
+                aria-label="Matching stores"
+                className="border-t border-line"
+              >
                 {matches.slice(0, MAX_MATCHES).map(({ properties: p }) => {
                   const place = [p.city, p.province].filter(Boolean).join(', ');
                   return (
@@ -322,8 +383,12 @@ export default function BrowseSidebar({
                         onClick={() => onSelectStore(p.slug)}
                         className="flex w-full items-baseline gap-3 px-2.5 py-1.5 text-left text-ui transition-colors duration-(--dur-quick) hover:bg-bg-step focus-visible:-outline-offset-2"
                       >
-                        <span className="min-w-0 flex-1 text-ink">{p.name}</span>
-                        <span className="shrink-0 font-display text-ink-quiet italic">{place || 'Unplaced'}</span>
+                        <span className="min-w-0 flex-1 text-ink">
+                          {p.name}
+                        </span>
+                        <span className="shrink-0 font-display text-ink-quiet italic">
+                          {place || 'Unplaced'}
+                        </span>
                       </button>
                     </li>
                   );
@@ -331,7 +396,11 @@ export default function BrowseSidebar({
               </ul>
               {matches.length > MAX_MATCHES && (
                 <p className={cn(note, 'mt-1.5')}>
-                  And <span className="font-mono tabular-nums">{matches.length - MAX_MATCHES}</span> more on the map.
+                  And{' '}
+                  <span className="font-mono tabular-nums">
+                    {matches.length - MAX_MATCHES}
+                  </span>{' '}
+                  more on the map.
                 </p>
               )}
             </>
@@ -344,21 +413,38 @@ export default function BrowseSidebar({
         <legend className="mb-2 flex w-full items-baseline justify-between gap-3">
           <span className={sectionHead}>Provinces and territories</span>
           {filters.province !== null ? (
-            <button type="button" onClick={() => set({ province: null })} className={cn(linkClass, 'text-[0.8125rem]')}>
+            <button
+              type="button"
+              onClick={() => set({ province: null })}
+              className={cn(linkClass, 'text-[0.8125rem]')}
+            >
               Show all
             </button>
           ) : (
-            <span className="text-[0.8125rem] text-ink-quiet">west to east</span>
+            <span className="text-[0.8125rem] text-ink-quiet">
+              west to east
+            </span>
           )}
         </legend>
         <ul>
-          {PROVINCE_ORDER.map((code) => provinceRow(code, provinceName(code) ?? code, byProvince[code] ?? 0))}
+          {PROVINCE_ORDER.map((code) =>
+            provinceRow(
+              code,
+              provinceName(code) ?? code,
+              byProvince[code] ?? 0,
+            ),
+          )}
         </ul>
         <ul className="mt-1.5 border-t border-line pt-1.5">
-          {provinceRow(UNPLACED, <span className="font-display italic">Unplaced</span>, byProvince[UNPLACED] ?? 0)}
+          {provinceRow(
+            UNPLACED,
+            <span className="font-display italic">Unplaced</span>,
+            byProvince[UNPLACED] ?? 0,
+          )}
         </ul>
         <p className={cn(note, 'mt-1')}>
-          Unplaced stores are on the map, but their province isn&rsquo;t recorded yet.
+          Unplaced stores are on the map, but their province isn&rsquo;t
+          recorded yet.
         </p>
       </fieldset>
 
@@ -368,22 +454,54 @@ export default function BrowseSidebar({
           Legend
         </h3>
         <div className="grid grid-cols-[2.125rem_1fr] items-center gap-x-2.5 gap-y-2 text-ui text-ink-dim">
-          <svg aria-hidden="true" width="20" height="14" viewBox="-8 -6 16 12" className="justify-self-center">
+          <svg
+            aria-hidden="true"
+            width="20"
+            height="14"
+            viewBox="-8 -6 16 12"
+            className="justify-self-center"
+          >
             <LegendBook />
           </svg>
           <span>Independent bookstore</span>
-          <svg aria-hidden="true" width="24" height="14" viewBox="-8 -6 20 12" className="justify-self-center">
+          <svg
+            aria-hidden="true"
+            width="24"
+            height="14"
+            viewBox="-8 -6 20 12"
+            className="justify-self-center"
+          >
             <LegendBook />
             <text x="6.5" y="-1" className="fill-ink font-mono text-[9px]">
               2
             </text>
           </svg>
           <span>Two or more records at one point</span>
-          <svg aria-hidden="true" width="34" height="34" viewBox="-17 -17 34 34" className="justify-self-center">
-            <circle cx="0" cy="5" r="11" className="fill-moss/12 stroke-moss" strokeWidth={1.1} />
-            <circle cx="0" cy="10" r="6" className="fill-moss/12 stroke-moss" strokeWidth={1.1} />
+          <svg
+            aria-hidden="true"
+            width="34"
+            height="34"
+            viewBox="-17 -17 34 34"
+            className="justify-self-center"
+          >
+            <circle
+              cx="0"
+              cy="5"
+              r="11"
+              className="fill-moss/12 stroke-moss"
+              strokeWidth={1.1}
+            />
+            <circle
+              cx="0"
+              cy="10"
+              r="6"
+              className="fill-moss/12 stroke-moss"
+              strokeWidth={1.1}
+            />
           </svg>
-          <span>Stores in an area. Circle area is proportional to the count.</span>
+          <span>
+            Stores in an area. Circle area is proportional to the count.
+          </span>
         </div>
       </section>
 
@@ -393,7 +511,11 @@ export default function BrowseSidebar({
           <legend className="mb-2 flex w-full items-baseline justify-between gap-3">
             <span className={sectionHead}>Specialty</span>
             {filters.specialties.length > 0 && (
-              <button type="button" onClick={() => set({ specialties: [] })} className={cn(linkClass, 'text-[0.8125rem]')}>
+              <button
+                type="button"
+                onClick={() => set({ specialties: [] })}
+                className={cn(linkClass, 'text-[0.8125rem]')}
+              >
                 Clear
               </button>
             )}
@@ -431,8 +553,10 @@ export default function BrowseSidebar({
           </ul>
           <p className={cn(note, 'mt-1')}>
             <span className="font-mono tabular-nums">{tagged}</span> of{' '}
-            <span className="font-mono tabular-nums">{total.toLocaleString('en-CA')}</span> mapped stores list a
-            specialty so far.
+            <span className="font-mono tabular-nums">
+              {total.toLocaleString('en-CA')}
+            </span>{' '}
+            mapped stores list a specialty so far.
           </p>
         </fieldset>
       )}
@@ -443,28 +567,44 @@ export default function BrowseSidebar({
           <h3 id={`${ids}-open`} className={sectionHead}>
             Open now
           </h3>
-          <span className="font-display text-ui text-ink-quiet italic">planned</span>
+          <span className="font-display text-ui text-ink-quiet italic">
+            planned
+          </span>
         </div>
         <p className={cn(note, 'mt-1')}>
-          This filter needs each store&rsquo;s opening hours in the map&rsquo;s data first. Hours are listed for{' '}
-          <span className="font-mono tabular-nums">{withHours}</span> mapped stores so far.
+          This filter needs each store&rsquo;s opening hours in the map&rsquo;s
+          data first. Hours are listed for{' '}
+          <span className="font-mono tabular-nums">{withHours}</span> mapped
+          stores so far.
         </p>
       </section>
 
-      <section aria-labelledby={`${ids}-hood`} className="mt-[1.875rem] border-t border-ink-faint pt-4">
-        <h3 id={`${ids}-hood`} className="font-display text-prose text-ink italic">
+      <section
+        aria-labelledby={`${ids}-hood`}
+        className="mt-[1.875rem] border-t border-ink-faint pt-4"
+      >
+        <h3
+          id={`${ids}-hood`}
+          className="font-display text-prose text-ink italic"
+        >
           Under the hood
         </h3>
         <p className="mt-2 text-ui text-ink-dim">
-          A Python pipeline pulls stores from OpenStreetMap, CIBA, and
-          Wikidata, with ALQ coming for Quebec. It diffs against what&apos;s
-          already stored every week, refreshes hours and phone numbers from
-          Google Places monthly, and writes to Supabase Postgres with PostGIS.
-          Every record carries a completeness score, and a person verifies each
-          store before it appears. The map queries it live.
+          A Python pipeline pulls stores from OpenStreetMap, CIBA, and Wikidata,
+          with ALQ coming for Quebec. It diffs against what&apos;s already
+          stored every week, refreshes hours and phone numbers from Google
+          Places monthly, and writes to Supabase Postgres with PostGIS. Every
+          record carries a completeness score, and a person verifies each store
+          before it appears. The map queries it live.
         </p>
-        <DataFreshness syncedAt={lastSyncedAt} className="mt-3 text-[0.8125rem]" />
-        <Link href="/about" className={cn(linkClass, 'mt-2.5 inline-block text-ui')}>
+        <DataFreshness
+          syncedAt={lastSyncedAt}
+          className="mt-3 text-[0.8125rem]"
+        />
+        <Link
+          href="/about"
+          className={cn(linkClass, 'mt-2.5 inline-block text-ui')}
+        >
           How this works →
         </Link>
       </section>

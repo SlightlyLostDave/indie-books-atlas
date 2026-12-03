@@ -1,11 +1,11 @@
-import type { ReactNode } from "react";
-import type { Map as MapboxMap } from "mapbox-gl";
-import ThemeToggle from "@/components/layout/ThemeToggle";
-import PlateFrame from "@/components/map/PlateFrame";
-import ScaleBar from "@/components/map/ScaleBar";
-import ZoomControls from "@/components/map/ZoomControls";
-import { formatSyncDate } from "@/lib/format";
-import type { GridRef } from "@/lib/map/plateGrid";
+import type { ReactNode } from 'react';
+import type { Map as MapboxMap } from 'mapbox-gl';
+import ThemeToggle from '@/components/layout/ThemeToggle';
+import PlateFrame from '@/components/map/PlateFrame';
+import ScaleBar from '@/components/map/ScaleBar';
+import ZoomControls from '@/components/map/ZoomControls';
+import { formatSyncDate } from '@/lib/format';
+import type { GridRef } from '@/lib/map/plateGrid';
 
 interface PlateProps {
   /** The map itself. It fills the inner neatline. */
@@ -16,8 +16,6 @@ interface PlateProps {
   panel: ReactNode;
   /** Stores on the map (they have a point). */
   storeCount: number;
-  /** Every public store, mapped or not; `null` when it isn't known. */
-  recordedCount?: number | null;
   /** How many stores pass the index's filters, or `null` with no filter set. */
   shownCount?: number | null;
   /** The store layer didn't load: say so, never "0 stores mapped". */
@@ -32,7 +30,7 @@ interface PlateProps {
   selectedGrid?: GridRef | null;
 }
 
-const fmt = (n: number) => n.toLocaleString("en-CA");
+const fmt = (n: number) => n.toLocaleString('en-CA');
 
 /**
  * The home page as an atlas plate (DESIGN.md, Layout frames). The map fills
@@ -50,7 +48,6 @@ export default function Plate({
   mapOverlay,
   panel,
   storeCount,
-  recordedCount = null,
   shownCount = null,
   failed = false,
   pending = false,
@@ -59,14 +56,16 @@ export default function Plate({
   selectedGrid = null,
 }: PlateProps) {
   const count = fmt(storeCount);
-  const quiet = (text: string) => <span className="font-display text-ink-quiet italic">{text}</span>;
+  const quiet = (text: string) => (
+    <span className="font-display text-ink-quiet italic">{text}</span>
+  );
 
   // The plate's legend line: what's on the plate right now. It follows the
   // index's filters, and a failed load reads as one.
   const status = pending
-    ? quiet("counting the stores…")
+    ? quiet('counting the stores…')
     : failed
-      ? quiet("stores not loaded")
+      ? quiet('stores not loaded')
       : shownCount === null
         ? null
         : shownCount === 0
@@ -97,22 +96,26 @@ export default function Plate({
         {/* Title block (desktop). On a phone it stays for screen readers and
             the compact title box below stands in for it on screen. */}
         <div className="sr-only md:not-sr-only md:absolute md:top-[calc(var(--plate-o)+0.875rem)] md:left-[calc(var(--plate-o)+0.875rem)] md:z-10 md:w-[19.875rem] md:border md:border-ink-faint md:bg-bg-raised md:px-4 md:pt-3.5 md:pb-3">
-          <p className="text-label font-medium tracking-[0.2em] text-ink-dim uppercase">Indie Books Atlas</p>
-          <div aria-hidden="true" className="mt-2.5 mb-2 border-t-2 border-ink" />
-          <h1 id="plate-title" className="font-display text-[1.75rem] leading-[1.1] font-bold text-balance text-ink">
+          <p className="text-label font-medium tracking-[0.2em] text-ink-dim uppercase">
+            Indie Books Atlas
+          </p>
+          <div
+            aria-hidden="true"
+            className="mt-2.5 mb-2 border-t-2 border-ink"
+          />
+          <h1
+            id="plate-title"
+            className="font-display text-[1.75rem] leading-[1.1] font-bold text-balance text-ink"
+          >
             Independent Bookstores of Canada
           </h1>
           <p className="mt-2 font-mono text-[0.75rem] leading-normal text-ink-dim tabular-nums">
-            Plate 1 ·{" "}
-            {status ?? (
-              <>
-                {count} stores mapped{recordedCount !== null && <> of {fmt(recordedCount)} recorded</>}
-              </>
-            )}
+            Plate 1 · {status ?? <>{count} stores mapped</>}
           </p>
           <ScaleBar map={mapInstance} />
           <p className="mt-2 text-[0.75rem] leading-[1.45] text-ink-quiet italic">
-            Lambert conformal conic projection, standard parallels 49°N and 77°N.
+            Lambert conformal conic projection, standard parallels 49°N and
+            77°N.
             {lastSyncedAt && <> Revised to {formatSyncDate(lastSyncedAt)}.</>}
           </p>
         </div>
@@ -122,7 +125,9 @@ export default function Plate({
           aria-hidden="true"
           className="absolute top-[calc(var(--plate-o)+0.5rem)] left-[calc(var(--plate-o)+0.5rem)] z-10 border border-ink-faint bg-bg-raised px-2.5 pt-2 pb-1.5 md:hidden"
         >
-          <p className="font-display text-[1.0625rem] leading-none font-bold text-ink">Indie Books Atlas</p>
+          <p className="font-display text-[1.0625rem] leading-none font-bold text-ink">
+            Indie Books Atlas
+          </p>
           <p className="mt-1 font-mono text-[0.65625rem] text-ink-dim tabular-nums">
             Plate 1 · {status ?? <>{count} stores mapped</>}
           </p>
