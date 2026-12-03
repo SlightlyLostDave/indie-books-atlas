@@ -1,4 +1,5 @@
 import type { ProjectionSpecification } from "mapbox-gl";
+import { unprojectPlate } from "@/lib/map/plateGrid";
 
 /**
  * The Mapbox styles the atlas styles are built from. They're rewritten at
@@ -22,18 +23,39 @@ export const ATLAS_PROJECTION: ProjectionSpecification = {
 };
 
 /**
- * The national view. Mapbox's fitBounds doesn't frame a conic projection
- * well (it centres near 62°W), so the plate is framed by hand: this centre
- * puts Canada's mainland mid-plate, and the zoom fits Yukon to Newfoundland
- * across a 1000px-wide map, scaled for other sizes.
+ * The national view, framed as the approved plate frames it
+ * (docs/design/directions/a-plate/app.js): a box of the plate, in plate
+ * units ([x, y, width, height] as the mock's fitBox), fitted inside the map's
+ * window less a margin. On desktop the box is Canada from the Yukon to
+ * Newfoundland and the high Arctic's southern islands; on a phone it's the
+ * populated south, clear of the title box and the sheet.
+ *
+ * Mapbox's fitBounds doesn't frame a conic projection well, so the camera is
+ * worked out here: the box's centre (shifted for an uneven margin) back to
+ * lng/lat, and the zoom from the plate's scale.
  */
-const NATIONAL_CENTER: [number, number] = [-96, 61.5];
-const NATIONAL_ZOOM_AT_1000 = 2.95;
-const NATIONAL_ASPECT = 0.82; // Canada's height over width on the plate
+const NATIONAL_BOX = {
+  desktop: { x: 0, y: 150, w: 1000, h: 703, pad: { top: 30, right: 40, bottom: 34, left: 40 } },
+  mobile: { x: 0, y: 330, w: 1000, h: 523, pad: { top: 60, right: 10, bottom: 12, left: 10 } },
+} as const;
+
+/**
+ * Mapbox zoom at which one plate unit is one CSS px (about 5.3 km per px),
+ * measured by matching the frame's grid ticks to the mock's.
+ */
+const ZOOM_AT_UNIT_SCALE = 3.27;
 
 export function nationalCamera(width: number, height: number) {
-  const fit = Math.min(width / 1000, height / (1000 * NATIONAL_ASPECT));
-  return { center: NATIONAL_CENTER, zoom: NATIONAL_ZOOM_AT_1000 + Math.log2(fit) };
+  const box = width < 768 ? NATIONAL_BOX.mobile : NATIONAL_BOX.desktop;
+  const { pad } = box;
+  const fit = Math.max(
+    0.05,
+    Math.min((width - pad.left - pad.right) / box.w, (height - pad.top - pad.bottom) / box.h),
+  );
+  // The window's centre, in plate units: the box's centre less half the margin difference.
+  const cx = box.x + box.w / 2 - (pad.left - pad.right) / 2 / fit;
+  const cy = box.y + box.h / 2 - (pad.top - pad.bottom) / 2 / fit;
+  return { center: unprojectPlate(cx, cy), zoom: ZOOM_AT_UNIT_SCALE + Math.log2(fit) };
 }
 
 /** Canada's outline for the land fills and the inverse mask (lib/map/boundary.ts). */

@@ -1,19 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type mapboxgl from "mapbox-gl";
 import StoreMap from "@/components/map/StoreMap";
 import BrowseSidebar from "@/components/map/BrowseSidebar";
+import SelectionCallout from "@/components/map/SelectionCallout";
 import StoresUnavailable from "@/components/map/StoresUnavailable";
 import StoreSidebar from "@/components/store/StoreSidebar";
 import Plate from "@/components/layout/Plate";
 import MapPanel from "@/components/layout/MapPanel";
 import { CreditLinks, Imprint } from "@/components/layout/Footer";
 import { NO_FILTERS, UNPLACED, filterFeatures, hasFilters, regionBounds, type BrowseFilters } from "@/lib/browse";
+import { gridRef } from "@/lib/map/plateGrid";
+import { stackCounts } from "@/lib/map/storeLayers";
+import { creditLinkClass } from "@/lib/styles";
 import type { StoreFeature, StoreFeatureCollection } from "@/lib/types";
 
 interface MapExplorerProps {
   /** `null` when the stores query failed (lib/stores.ts). */
   initialData: StoreFeatureCollection | null;
+  /** Every public store, mapped or not (the "recorded" count); `null` if unknown. */
+  recordedCount: number | null;
   /** ISO timestamp of the last successful data sync, if known. */
   lastSyncedAt: string | null;
 }
@@ -24,9 +31,10 @@ interface Selection {
   focus: boolean;
 }
 
-export default function MapExplorer({ initialData, lastSyncedAt }: MapExplorerProps) {
+export default function MapExplorer({ initialData, recordedCount, lastSyncedAt }: MapExplorerProps) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [filters, setFilters] = useState<BrowseFilters>(NO_FILTERS);
+  const [map, setMap] = useState<mapboxgl.Map | null>(null);
   const clearSelection = useCallback(() => setSelection(null), []);
 
   // A failed load arrives as null: the plate says the stores didn't load
@@ -40,11 +48,19 @@ export default function MapExplorer({ initialData, lastSyncedAt }: MapExplorerPr
   );
 
   // Every filter runs client-side against the data loaded once on mount
-  // (CLAUDE.md, Map architecture). The map gets the filtered collection.
+  // (CLAUDE.md, Map architecture). The map gets the filtered collection,
+  // each store marked with how many records share its point.
   const filtered = useMemo(() => filterFeatures(features, filters), [features, filters]);
+  const stacks = useMemo(() => stackCounts(filtered), [filtered]);
   const mapData = useMemo<StoreFeatureCollection>(
-    () => ({ type: "FeatureCollection", features: filtered }),
-    [filtered],
+    () => ({
+      type: "FeatureCollection",
+      features: filtered.map((f) => {
+        const stack = stacks.get(f.geometry.coordinates.join(",")) ?? 1;
+        return stack > 1 ? { ...f, properties: { ...f.properties, stack } } : f;
+      }),
+    }),
+    [filtered, stacks],
   );
 
   // The region the index is set to, for the camera (DESIGN.md, Motion:
@@ -60,6 +76,8 @@ export default function MapExplorer({ initialData, lastSyncedAt }: MapExplorerPr
   }, [features, province]);
 
   const selected = selection ? bySlug.get(selection.slug) ?? null : null;
+  const selectedGrid = selected ? gridRef(...selected.geometry.coordinates) : null;
+  const selectedStack = selected ? stacks.get(selected.geometry.coordinates.join(",")) ?? 1 : 1;
 
   const selectFromMap = useCallback((slug: string) => setSelection({ slug, focus: false }), []);
   const selectFromIndex = useCallback((slug: string) => setSelection({ slug, focus: true }), []);
@@ -77,8 +95,12 @@ export default function MapExplorer({ initialData, lastSyncedAt }: MapExplorerPr
   return (
     <Plate
       storeCount={features.length}
+      recordedCount={recordedCount}
       shownCount={hasFilters(filters) ? filtered.length : null}
       failed={failed}
+      lastSyncedAt={lastSyncedAt}
+      mapInstance={map}
+      selectedGrid={selectedGrid}
       map={
         <StoreMap
           data={mapData}
@@ -86,16 +108,32 @@ export default function MapExplorer({ initialData, lastSyncedAt }: MapExplorerPr
           selected={selected}
           focus={selected && selection?.focus ? selected : null}
           frame={frame}
+          onMap={setMap}
         />
       }
+      mapOverlay={<SelectionCallout map={map} selected={selected} gridRef={selectedGrid} stack={selectedStack} />}
       panel={
         <MapPanel
           mode={selected ? "entry" : "index"}
           entryKey={selected?.properties.slug ?? null}
           onBack={clearSelection}
-          mobileFooter={
+          gridLabel={selectedGrid?.label ?? null}
+          footer={
             selected ? null : (
-              <div className="flex flex-col gap-2 border-t border-ink-faint px-[1.125rem] pt-4 pb-6 text-ui">
+              // The credits, at the foot of the index (the plate's bottom
+              // margin carries the graticule's degrees).
+              <div className="flex flex-col gap-2 border-t border-ink-faint px-[1.125rem] pt-4 pb-6 text-ui md:px-7">
+                <p className="text-meta text-ink-quiet">
+                  Map data ©{" "}
+                  <a
+                    href="https://www.openstreetmap.org/copyright"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={creditLinkClass}
+                  >
+                    OpenStreetMap contributors
+                  </a>
+                </p>
                 <CreditLinks />
                 <Imprint className="text-meta" />
               </div>
@@ -111,6 +149,7 @@ export default function MapExplorer({ initialData, lastSyncedAt }: MapExplorerPr
               features={features}
               filtered={filtered}
               filters={filters}
+              recordedCount={recordedCount}
               onFiltersChange={setFilters}
               onSelectStore={selectFromIndex}
               lastSyncedAt={lastSyncedAt}

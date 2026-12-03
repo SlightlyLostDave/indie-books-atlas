@@ -8,6 +8,7 @@ import { useTheme } from "@/lib/useTheme";
 import { ATLAS_PROJECTION, nationalCamera } from "@/lib/map";
 import { motionMs } from "@/lib/motion";
 import { loadBoundary } from "@/lib/map/boundary";
+import { GRATICULE_SOURCE, graticuleFor, graticuleLayers } from "@/lib/map/graticule";
 import { readMapPalette, type MapTheme } from "@/lib/map/palette";
 import { buildAtlasStyle, loadBaseStyle } from "@/lib/map/style";
 import { isAtlasSymbol, registerSymbols } from "@/lib/map/symbols";
@@ -36,6 +37,8 @@ interface StoreMapProps {
    * all of Canada. The camera reframes when it changes (a filter change).
    */
   frame: { key: string; bounds: [[number, number], [number, number]] | "national" } | null;
+  /** The map instance once it exists (and `null` when it's removed), for the plate's furniture. */
+  onMap?: (map: mapboxgl.Map | null) => void;
 }
 
 /** The canvas's accessible name. The index is the way to reach each store. */
@@ -44,12 +47,18 @@ const MAP_LABEL =
 
 const DESKTOP = "(min-width: 768px)";
 
+/**
+ * A store picked from the index is shown in its region, among its
+ * neighbours, rather than at street level: the plate's view of a place.
+ */
+const SELECT_ZOOM = 9;
+
 /** The theme as the document has it right now (not the hydration snapshot). */
 function documentTheme(): MapTheme {
   return document.documentElement.classList.contains("light") ? "light" : "dark";
 }
 
-export default function StoreMap({ data, onSelectStore, selected, focus, frame }: StoreMapProps) {
+export default function StoreMap({ data, onSelectStore, selected, focus, frame, onMap }: StoreMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const theme = useTheme();
@@ -59,6 +68,14 @@ export default function StoreMap({ data, onSelectStore, selected, focus, frame }
   useEffect(() => {
     onSelectStoreRef.current = onSelectStore;
   }, [onSelectStore]);
+
+  const onMapRef = useRef(onMap);
+  useEffect(() => {
+    onMapRef.current = onMap;
+  }, [onMap]);
+
+  /** Which graticule the map's source holds, so a moveend only redraws it when it changes. */
+  const graticuleKeyRef = useRef("");
 
   const dataRef = useRef(data);
   useEffect(() => {
@@ -77,9 +94,15 @@ export default function StoreMap({ data, onSelectStore, selected, focus, frame }
     // Beyond the conic's domain (the polar cap, the cut at the antimeridian)
     // nothing is drawn, so the container shows through: make it sea.
     containerRef.current?.style.setProperty("background-color", palette.water);
+    const graticule = graticuleFor(mapRef.current);
+    graticuleKeyRef.current = graticule.key;
     return buildAtlasStyle(base, palette, boundary, {
-      sources: storeSources(dataRef.current, selectedRef.current),
-      layers: storeLayers(palette),
+      sources: {
+        ...storeSources(dataRef.current, selectedRef.current),
+        [GRATICULE_SOURCE]: { type: "geojson", data: graticule.data },
+      },
+      layers: storeLayers(palette, { compact: !window.matchMedia(DESKTOP).matches }),
+      underLabels: graticuleLayers(palette),
       // A theme switch diffs the new palette in over the page's crossfade.
       paintTransitionMs: motionMs("--dur-move"),
     });
@@ -123,6 +146,7 @@ export default function StoreMap({ data, onSelectStore, selected, focus, frame }
         map.touchZoomRotate.disableRotation();
         mapRef.current = map;
         wire(map);
+        onMapRef.current?.(map);
       })
       .catch((err) => console.error("Map style failed to load.", err));
 
@@ -135,6 +159,17 @@ export default function StoreMap({ data, onSelectStore, selected, focus, frame }
           selectionData(selectedRef.current),
         );
       });
+      // The graticule's spacing follows the zoom (lib/map/graticule.ts).
+      const updateGraticule = () => {
+        const next = graticuleFor(map);
+        if (next.key === graticuleKeyRef.current) return;
+        const source = map.getSource(GRATICULE_SOURCE) as mapboxgl.GeoJSONSource | undefined;
+        if (!source) return;
+        graticuleKeyRef.current = next.key;
+        source.setData(next.data);
+      };
+      map.on("load", updateGraticule);
+      map.on("moveend", updateGraticule);
       map.on("styleimagemissing", (e: { id: string }) => {
         if (isAtlasSymbol(e.id)) registerSymbols(map);
       });
@@ -200,6 +235,7 @@ export default function StoreMap({ data, onSelectStore, selected, focus, frame }
 
     return () => {
       cancelled = true;
+      if (map) onMapRef.current?.(null);
       map?.remove();
       mapRef.current = null;
     };
@@ -236,8 +272,8 @@ export default function StoreMap({ data, onSelectStore, selected, focus, frame }
   }, [selected]);
 
   // Store select (DESIGN.md, Motion): a store picked from the index. The
-  // camera travels to it, clear of the bottom sheet on mobile and close
-  // enough that it's a point rather than a cluster. Nearby, it eases; from
+  // camera travels to it, clear of the bottom sheet on mobile, and shows it
+  // in its region (SELECT_ZOOM) with its neighbours. Nearby, it eases; from
   // across the country it flies, out and back in, so the reader sees where
   // the store is. Reduced motion jumps. A map click never moves the camera.
   useEffect(() => {
@@ -247,7 +283,7 @@ export default function StoreMap({ data, onSelectStore, selected, focus, frame }
     const mobile = !window.matchMedia(DESKTOP).matches;
     const target = {
       center: [lng, lat] as [number, number],
-      zoom: Math.max(map.getZoom(), 14),
+      zoom: Math.max(map.getZoom(), SELECT_ZOOM),
       padding: mobile ? { top: 0, bottom: Math.round(window.innerHeight * 0.52), left: 0, right: 0 } : 0,
     };
     const cap = motionMs("--dur-camera");
@@ -255,7 +291,7 @@ export default function StoreMap({ data, onSelectStore, selected, focus, frame }
       map.jumpTo(target);
       return;
     }
-    const near = map.getZoom() >= 9 && map.getBounds()?.contains([lng, lat]);
+    const near = map.getZoom() >= SELECT_ZOOM - 1 && map.getBounds()?.contains([lng, lat]);
     if (near) map.easeTo({ ...target, duration: Math.round(cap * 0.45) });
     else map.flyTo({ ...target, duration: cap, curve: 1.6, essential: true });
   }, [focus]);

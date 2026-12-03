@@ -53,7 +53,7 @@ export default function StoreSidebar({ store, coordinates }: StoreSidebarProps) 
         <h2 data-panel-focus tabIndex={-1} className="font-display text-title font-bold text-balance text-ink outline-offset-4">
           {store.name}
         </h2>
-        <p className="mt-2 font-display text-body text-ink-dim italic">
+        <p className="mt-1.5 text-body text-ink-dim">
           {place || <Unknown>Place not yet recorded</Unknown>}
         </p>
         {lat != null && lng != null && (

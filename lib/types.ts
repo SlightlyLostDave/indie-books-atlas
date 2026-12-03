@@ -18,6 +18,11 @@ export interface StoreFeatureProperties {
   is_featured: boolean;
   data_quality_score: number;
   hours_raw: string | null;
+  /**
+   * Added in the browser, not by the RPC: how many records share this exact
+   * point among the stores on the map (MapExplorer). Drawn as a superscript.
+   */
+  stack?: number;
 }
 
 export interface StoreFeature {

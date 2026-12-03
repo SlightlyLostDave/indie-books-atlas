@@ -1,13 +1,14 @@
 import type { ExpressionSpecification, LayerSpecification, SourceSpecification } from "mapbox-gl";
 import { MAP_FONTS } from "@/lib/map";
-import type { MapPalette } from "@/lib/map/palette";
-import { SYMBOL, SYMBOL_SIZE } from "@/lib/map/symbols";
+import { alpha, type MapPalette } from "@/lib/map/palette";
+import { SYMBOL } from "@/lib/map/symbols";
 import type { StoreFeature, StoreFeatureCollection } from "@/lib/types";
 
 /**
  * The stores on the plate: one clustered GeoJSON source (CLAUDE.md, Map
- * architecture) drawn as flat SDF symbols, plus a one-point source for the
- * selected store so it stays visible when its neighbours are clustered.
+ * architecture): proportional rings for clusters and flat SDF books for
+ * stores, plus a one-point source for the selected store so it stays
+ * visible when its neighbours are clustered.
  */
 
 export const STORE_SOURCE = "stores";
@@ -15,8 +16,10 @@ export const SELECTION_SOURCE = "store-selection";
 
 export const STORE_LAYER = {
   clusters: "store-clusters",
-  points: "store-points",
   clusterHover: "store-cluster-hover",
+  clusterCount: "store-cluster-count",
+  points: "store-points",
+  stack: "store-stack",
   hoverRing: "store-hover-ring",
   hover: "store-hover",
   locator: "store-selected-locator",
@@ -31,31 +34,22 @@ export const NO_HOVER = ["==", ["get", "slug"], ""] as const;
 export const NO_CLUSTER_HOVER = ["==", ["get", "cluster_id"], -1] as const;
 
 /**
- * Graduated discs at every zoom: a small radius keeps the Windsor-Quebec
- * corridor a chain of clusters rather than one bubble, and clustering stops
- * at zoom 12, where a city's stores sit apart.
+ * Proportional circles (the plate's legend: "circle area is proportional to
+ * the count"). Clusters gather within 30px and dissolve into books at about
+ * zoom 10, where a region's stores sit apart.
  */
-const CLUSTER_RADIUS = 14;
-const CLUSTER_MAX_ZOOM = 12;
+const CLUSTER_RADIUS = 30;
+const CLUSTER_MAX_ZOOM = 9;
 
-/**
- * A disc's radius from its count: area grows with the count (sqrt scale)
- * but stops at `cap`, so the corridor's biggest cluster can't cover a region.
- */
-function discRadius(cap: number): ExpressionSpecification {
-  return ["interpolate", ["linear"], ["sqrt", ["get", "point_count"]], 1.41, 8, 4, 11, 16, cap];
+/** A ring's radius: area grows with the count, uncapped (as the mock draws it). */
+const RING_BASE = 3.5;
+const RING_PER_ROOT = 2.55;
+/** Counts are lettered only inside rings at least this big. */
+const RING_LABEL_MIN = 10;
+
+function ringRadius(k: number): ExpressionSpecification {
+  return ["+", RING_BASE, ["*", RING_PER_ROOT * k, ["sqrt", ["get", "point_count"]]]];
 }
-
-/** icon-size for the disc, capped smaller at national zoom than in a city. */
-const DISC_SIZE: ExpressionSpecification = [
-  "interpolate",
-  ["linear"],
-  ["zoom"],
-  3,
-  ["/", ["*", 2, discRadius(17)], SYMBOL_SIZE.disc],
-  8,
-  ["/", ["*", 2, discRadius(22)], SYMBOL_SIZE.disc],
-];
 
 /** The book's icon-size by zoom, scaled by `k` (zoom must stay the top-level input). */
 function bookSize(k = 1): ExpressionSpecification {
@@ -64,7 +58,20 @@ function bookSize(k = 1): ExpressionSpecification {
 }
 const BOOK_SIZE = bookSize();
 
-const COUNT_SIZE: ExpressionSpecification = ["step", ["get", "point_count"], 10, 10, 11, 100, 12];
+export interface StoreLayerOptions {
+  /** Under 768px rings are drawn smaller (x0.62), as the mock's mobile plate. */
+  compact?: boolean;
+}
+
+/** Records at each exact point, keyed "lng,lat". */
+export function stackCounts(features: StoreFeature[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const f of features) {
+    const key = f.geometry.coordinates.join(",");
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
 
 export function storeSources(
   data: StoreFeatureCollection,
@@ -87,35 +94,45 @@ export function selectionData(selected: StoreFeature | null): StoreFeatureCollec
   return { type: "FeatureCollection", features: selected ? [selected] : [] };
 }
 
-export function storeLayers(p: MapPalette): LayerSpecification[] {
+export function storeLayers(p: MapPalette, { compact = false }: StoreLayerOptions = {}): LayerSpecification[] {
   const isCluster: ExpressionSpecification = ["has", "point_count"];
+  const k = compact ? 0.62 : 1;
+  const labelFrom = Math.ceil(((RING_LABEL_MIN - RING_BASE) / (RING_PER_ROOT * k)) ** 2);
+  const ring = (id: string, fillAlpha: number, filter: ExpressionSpecification): LayerSpecification => ({
+    id,
+    type: "circle",
+    source: STORE_SOURCE,
+    filter,
+    layout: {
+      // Largest first, so a small ring is never hidden under a big one.
+      "circle-sort-key": ["-", 0, ["get", "point_count"]],
+    },
+    paint: {
+      "circle-radius": ringRadius(k),
+      "circle-color": alpha(p.moss, fillAlpha),
+      "circle-stroke-color": p.moss,
+      "circle-stroke-width": 1.1,
+    },
+  });
 
   return [
+    ring(STORE_LAYER.clusters, 0.12, isCluster),
+    // Hover: the same ring, filled a step deeper.
+    ring(STORE_LAYER.clusterHover, 0.25, NO_CLUSTER_HOVER as unknown as ExpressionSpecification),
     {
-      id: STORE_LAYER.clusters,
+      id: STORE_LAYER.clusterCount,
       type: "symbol",
       source: STORE_SOURCE,
       filter: isCluster,
       layout: {
-        "icon-image": SYMBOL.disc,
-        "icon-size": DISC_SIZE,
-        "icon-allow-overlap": true,
-        // Discs knock out place names they cover: names set beside them
-        // (lib/map/style.ts) survive, names under them don't.
-        "icon-ignore-placement": false,
-        "text-field": ["get", "point_count_abbreviated"],
+        "text-field": ["step", ["get", "point_count"], "", labelFrom, ["get", "point_count_abbreviated"]],
         "text-font": MAP_FONTS.figures as unknown as string[],
-        "text-size": COUNT_SIZE,
+        "text-size": 11,
         "text-allow-overlap": true,
         "text-ignore-placement": true,
         "symbol-sort-key": ["-", 0, ["get", "point_count"]],
       },
-      paint: {
-        "icon-color": p.moss,
-        "icon-halo-color": p.ground,
-        "icon-halo-width": 1.25,
-        "text-color": p.ground,
-      },
+      paint: { "text-color": p.ink },
     },
     {
       id: STORE_LAYER.points,
@@ -135,29 +152,22 @@ export function storeLayers(p: MapPalette): LayerSpecification[] {
         "icon-halo-width": 1.5,
       },
     },
-    // Hover: the same disc ringed in ink.
+    // Two or more records at one point: a superscript count beside the book.
     {
-      id: STORE_LAYER.clusterHover,
+      id: STORE_LAYER.stack,
       type: "symbol",
       source: STORE_SOURCE,
-      filter: NO_CLUSTER_HOVER as unknown as ExpressionSpecification,
+      filter: ["all", ["!", isCluster], [">", ["coalesce", ["get", "stack"], 1], 1]],
       layout: {
-        "icon-image": SYMBOL.disc,
-        "icon-size": DISC_SIZE,
-        "icon-allow-overlap": true,
-        "icon-ignore-placement": true,
-        "text-field": ["get", "point_count_abbreviated"],
+        "text-field": ["to-string", ["get", "stack"]],
         "text-font": MAP_FONTS.figures as unknown as string[],
-        "text-size": COUNT_SIZE,
+        "text-size": 9.5,
+        "text-anchor": "bottom-left",
+        "text-offset": ["interpolate", ["linear"], ["zoom"], 3, ["literal", [0.6, -0.15]], 12, ["literal", [0.9, -0.35]]],
         "text-allow-overlap": true,
         "text-ignore-placement": true,
       },
-      paint: {
-        "icon-color": p.mossDeep,
-        "icon-halo-color": p.ink,
-        "icon-halo-width": 1.5,
-        "text-color": p.theme === "dark" ? p.ink : p.ground,
-      },
+      paint: { "text-color": p.ink, "text-halo-color": p.ground, "text-halo-width": 1 },
     },
     // Hover on a store: the book in ink inside a hairline ring, with its name.
     {
@@ -201,59 +211,47 @@ export function storeLayers(p: MapPalette): LayerSpecification[] {
         "text-halo-width": 1.5,
       },
     },
-    // Selected: amber, the one amber on the plate (DESIGN.md, principle 4).
-    // Its own source, so it shows above a cluster at any zoom.
+    // Selected: the book turns amber and scales up, the one amber on the
+    // plate (DESIGN.md, principle 4). Its own source, so it shows above a
+    // ring at any zoom. Its name is the callout (SelectionCallout).
+    selectedLayer(p, bookSize(1.75)),
+  ];
+}
+
+function selectedLayer(p: MapPalette, size: ExpressionSpecification | number): LayerSpecification {
+  return {
+    id: STORE_LAYER.selected,
+    type: "symbol",
+    source: SELECTION_SOURCE,
+    layout: {
+      "icon-image": SYMBOL.book,
+      "icon-size": size,
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+    },
+    paint: {
+      "icon-color": p.amber,
+      "icon-halo-color": p.ground,
+      "icon-halo-width": 2,
+    },
+  };
+}
+
+/** The located point on a store page: the amber book inside the locator ring. */
+export function locationLayers(p: MapPalette): LayerSpecification[] {
+  return [
     {
       id: STORE_LAYER.locator,
       type: "symbol",
       source: SELECTION_SOURCE,
       layout: {
         "icon-image": SYMBOL.locator,
-        "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.85, 12, 1],
+        "icon-size": 1.05,
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
       },
       paint: { "icon-color": p.amber, "icon-halo-color": p.ground, "icon-halo-width": 1.5 },
     },
-    {
-      id: STORE_LAYER.selected,
-      type: "symbol",
-      source: SELECTION_SOURCE,
-      layout: {
-        "icon-image": SYMBOL.book,
-        "icon-size": bookSize(1.2),
-        "icon-allow-overlap": true,
-        "icon-ignore-placement": true,
-        "text-field": ["get", "name"],
-        "text-font": MAP_FONTS.name as unknown as string[],
-        "text-size": 14,
-        "text-anchor": "left",
-        "text-offset": [1.9, 0],
-        "text-max-width": 14,
-        "text-allow-overlap": true,
-        "text-ignore-placement": true,
-      },
-      paint: {
-        "icon-color": p.amber,
-        "icon-halo-color": p.ground,
-        "icon-halo-width": 2,
-        "text-color": p.ink,
-        "text-halo-color": p.ground,
-        "text-halo-width": 2,
-      },
-    },
+    selectedLayer(p, 1.35),
   ];
-}
-
-/** The located point on a store page: the selected symbol, alone. */
-export function locationLayers(p: MapPalette): LayerSpecification[] {
-  return storeLayers(p)
-    .filter((l) => l.id === STORE_LAYER.locator || l.id === STORE_LAYER.selected)
-    .map((l) => {
-      const layer = { ...l, layout: { ...l.layout } } as LayerSpecification & { layout: Record<string, unknown> };
-      // The page names the store; the inset only marks it.
-      delete layer.layout["text-field"];
-      layer.layout["icon-size"] = l.id === STORE_LAYER.locator ? 1.05 : 1.35;
-      return layer;
-    });
 }

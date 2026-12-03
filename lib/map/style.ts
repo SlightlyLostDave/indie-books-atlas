@@ -44,6 +44,14 @@ const TOUCHES_CA: ExpressionSpecification = ["in", "CA", ["to-string", ["get", "
  * under a conic projection.)
  */
 const IN_ARCTIC: ExpressionSpecification = ["match", ["get", "iso_3166_2"], ["CA-YT", "CA-NT", "CA-NU"], true, false];
+/** New Brunswick, Nova Scotia and Prince Edward Island, by name (as state labels carry it). */
+const IS_MARITIME: ExpressionSpecification = [
+  "match",
+  ["coalesce", ["get", "name_en"], ["get", "name"]],
+  ["New Brunswick", "Nova Scotia", "Prince Edward Island"],
+  true,
+  false,
+];
 /** National (2) and provincial or territorial (4) capitals, as Streets v8 codes them. */
 const IS_CAPITAL: ExpressionSpecification = ["match", ["to-string", ["get", "capital"]], ["2", "4"], true, false];
 
@@ -187,45 +195,52 @@ function layerEdits(p: MapPalette): Record<string, (l: Layer) => void> {
       l.filter = and(l.filter, TOUCHES_CA as FilterSpecification);
       l.paint = {
         "line-color": p.provinceBoundary,
-        "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.6, 12, 1.25],
-        "line-dasharray": ["step", ["zoom"], ["literal", [3, 2]], 7, ["literal", [5, 2.5, 1, 2.5]]],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.8, 12, 1.25],
+        // Dash-dot at every scale, as the plate draws them.
+        "line-dasharray": ["literal", [5, 2, 1, 2]],
       };
     },
 
     // Labels. Political names in tracked caps (DESIGN.md, Type: the only
     // tracked caps in the system); settlements are names, so Playfair;
     // water, parks and landforms in the marginal italic.
+    // Canada is the plate's subject and goes unnamed, as on an atlas plate
+    // of one country. Its neighbours are named small and far back.
     "country-label": (l) => {
-      l.filter = and(l.filter, CA);
-      l.maxzoom = 4;
+      l.filter = and(l.filter, ["match", ["get", "iso_3166_1"], ["US", "GL"], true, false] as FilterSpecification);
+      l.maxzoom = 6;
       l.layout = {
         ...l.layout,
         "text-font": MAP_FONTS.political,
         "text-transform": "uppercase",
-        "text-letter-spacing": 0.45,
-        "text-size": ["interpolate", ["linear"], ["zoom"], 2, 12, 4, 16],
+        "text-letter-spacing": 0.3,
+        "text-size": 10,
         "icon-image": "",
       };
       labelPaint(l, p.inkFaint);
+      l.paint = { ...l.paint, "text-opacity": 0.7, "text-halo-color": p.neighbour };
     },
     "state-label": (l) => {
-      l.filter = and(l.filter, CA);
+      // The Maritimes are too small to name until there's room (as in the mock).
+      l.filter = and(l.filter, CA, ["any", [">=", ["zoom"], 4.5], ["!", IS_MARITIME]] as FilterSpecification);
       l.minzoom = 2.5;
       l.maxzoom = 8;
       l.layout = {
         ...l.layout,
         "text-font": MAP_FONTS.political,
         "text-transform": "uppercase",
-        "text-letter-spacing": 0.2,
-        "text-size": ["interpolate", ["linear"], ["zoom"], 3, 9.5, 5, 11.5, 8, 14],
-        "text-max-width": 8,
-        // Short forms at national zoom (B.C., N.L.); names once there's room.
-        "text-field": ["step", ["zoom"], ["coalesce", ["get", "abbr"], ["get", "name_en"], ["get", "name"]], 4, ["coalesce", ["get", "name_en"], ["get", "name"]]],
+        "text-letter-spacing": 0.22,
+        "text-size": ["interpolate", ["linear"], ["zoom"], 3, 10.5, 5, 11.5, 8, 13],
+        "text-max-width": 9,
+        "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]],
       };
-      labelPaint(l, p.inkDim);
+      labelPaint(l, p.inkFaint);
       l.paint = { ...l.paint, "text-opacity": 1 };
     },
     "settlement-major-label": (l) => {
+      // The national plate names provinces, not cities (as in the mock);
+      // settlements appear once the view is regional.
+      l.minzoom = Math.max(l.minzoom ?? 0, 4.5);
       l.filter = and(relaxFilterrank(l.filter), CA, ["any", [">=", ["zoom"], 5], ["!", IN_ARCTIC], IS_CAPITAL] as FilterSpecification);
       l.layout = {
         ...l.layout,
@@ -249,6 +264,9 @@ function layerEdits(p: MapPalette): Record<string, (l: Layer) => void> {
       labelPaint(l, p.ink);
     },
     "settlement-minor-label": (l) => {
+      // The national plate names provinces, not cities (as in the mock);
+      // settlements appear once the view is regional.
+      l.minzoom = Math.max(l.minzoom ?? 0, 4.5);
       l.filter = and(relaxFilterrank(l.filter), CA, ["any", [">=", ["zoom"], 5], ["!", IN_ARCTIC], IS_CAPITAL] as FilterSpecification);
       l.layout = {
         ...l.layout,
@@ -348,6 +366,8 @@ export interface AtlasStyleExtras {
   sources?: Record<string, SourceSpecification>;
   /** Layers drawn above the basemap, labels included. */
   layers?: LayerSpecification[];
+  /** Layers drawn over the land and water but under every label (the graticule). */
+  underLabels?: LayerSpecification[];
   /**
    * How long paint changes take when the style is diffed in, i.e. a theme
    * switch (DESIGN.md, Motion). 0 snaps. Mapbox's own default is 300ms.
@@ -369,6 +389,7 @@ export function buildAtlasStyle(
 ): StyleSpecification {
   const edits = layerEdits(palette);
   const layers: LayerSpecification[] = [];
+  let labelsReached = false;
 
   for (const original of base.layers) {
     // The boundary fills sit under the water, so the simplified coastline
@@ -384,6 +405,10 @@ export function buildAtlasStyle(
         paint: { "fill-color": palette.neighbour, "fill-opacity": 0.88, "fill-antialias": false },
       });
     }
+    if (!labelsReached && original.type === "symbol") {
+      labelsReached = true;
+      layers.push(...(extras.underLabels ?? []));
+    }
     const layer = structuredClone(original) as Layer;
     edits[layer.id]?.(layer);
     for (const key of ["layout", "paint"] as const) {
@@ -391,6 +416,16 @@ export function buildAtlasStyle(
       if (props) for (const k of Object.keys(props)) if (props[k] === undefined) delete props[k];
     }
     layers.push(layer);
+    if (original.id === "water" && original.type === "fill") {
+      // Coastline and lake shores: the water polygons' edges, a moss hairline.
+      layers.push({
+        id: "atlas-coast",
+        type: "line",
+        source: original.source,
+        "source-layer": original["source-layer"],
+        paint: { "line-color": palette.coast, "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.8, 6, 0.55, 12, 1] },
+      } as LayerSpecification);
+    }
     if (original.type === "background") {
       layers.push(
         {
@@ -408,6 +443,8 @@ export function buildAtlasStyle(
       );
     }
   }
+
+  if (!labelsReached) layers.push(...(extras.underLabels ?? []));
 
   const style: StyleSpecification = {
     ...base,

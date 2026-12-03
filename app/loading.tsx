@@ -25,8 +25,9 @@ export default function Loading() {
           <div aria-hidden="true" className="flex h-6 shrink-0 items-start justify-center pt-2.5 md:hidden">
             <span className="block h-[3px] w-11 bg-ink-faint" />
           </div>
-          <div className="flex shrink-0 items-baseline border-b border-ink-faint px-[1.125rem] pb-2.5 md:px-7 md:pt-5">
-            <span className="font-display text-[0.9375rem] text-ink-dim italic">Index to Plate 1</span>
+          <div className="flex shrink-0 items-baseline justify-between gap-3 border-b border-ink-faint px-[1.125rem] pb-2.5 md:px-7 md:pt-5">
+            <span className="font-display text-[0.9375rem] text-ink-dim italic lining-nums">Index to Plate 1</span>
+            <span className="font-mono text-label text-ink-quiet">Gazetteer</span>
           </div>
           <div className="px-[1.125rem] pt-4 md:px-7 md:pt-5">
             <p role="status" className="flex items-center gap-2 text-ui text-ink-dim">

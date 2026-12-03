@@ -1,12 +1,12 @@
 # Indie Books Atlas design system
 
-Direction A, **Plate**: every screen is a page from a printed national atlas. The home page is a plate with a neatline, a title block and credits in the margin. Content pages are gazetteer entries. The admin is the compilation office, the same system at a denser setting.
+Direction A, **Plate**: every screen is a page from a printed national atlas. The home page is a plate with a neatline, a gridded margin and a title block with a scale bar. Content pages are gazetteer entries. The admin is the compilation office, the same system at a denser setting.
 
 This file is the contract for UI work. [BRIEF.md](./BRIEF.md) sets the guardrails, and [AUDIT.md](./AUDIT.md) lists the patterns this system replaces. The tokens live in [app/globals.css](../../app/globals.css), and the primitives in [components/ui/](../../components/ui/) implement them. The direction mock is in `directions/a-plate/` (gitignored, local only).
 
 ## Principles
 
-1. **The map is the plate.** The map gets the viewport. Title, controls and credits live in the plate's frame and margins, never in bars stacked around it.
+1. **The map is the plate.** The map gets the viewport. The title, scale and controls live in the plate's frame and margins, and the credits at the foot of its index, never in bars stacked around it.
 2. **Print, not screen.** Square corners, hairline rules, flat tone. Layers separate by a rule and a tone step, never by a shadow, glow, blur or gradient.
 3. **One job per typeface.** Playfair names things and speaks in the margins. Jost is for reading and doing. Plex Mono is for figures only: counts, coordinates, grid references and dates. Sentence case everywhere. Tracked capitals are kept for political labels on the map and the imprint line.
 4. **Amber once per layout.** Moss carries structure, links and primary actions. Amber marks the one thing that matters on the screen: the selected store, the located point, or the review flag.
@@ -153,8 +153,8 @@ Code that animates outside CSS (the Mapbox camera and paint) reads these through
 | Transition | What moves | How |
 |---|---|---|
 | 1. Panel open and close | The index panel's contents | When the index gives way to a store entry, or back, the new contents fade up over `--dur-move` (`.plate-in`). Nothing slides. The panel scrolls to its top, and if focus was in the panel it moves to the new heading. On mobile the sheet's height eases over `--dur-move`. The first contents of a page don't fade. |
-| 2. Store select, with fly-to | The map camera | From the index, the camera travels to the store. If it's already on screen at zoom 9 or closer, it eases (`--dur-camera` × 0.45). Otherwise it flies, out and back in (`flyTo`, `--dur-camera`), so the reader sees where in the country the store is. The selected symbol appears at once, with no pulse. A click on the map selects without moving the camera. |
-| 3. Filter change | The map camera, sometimes | Choosing a province turns to its regional plate: the camera fits the province's stores (2nd to 98th percentile, so one misplaced point can't stretch it) over `--dur-camera` × 0.6. "All of Canada" and "Unplaced" turn back to the national plate. Search and specialty filters move nothing: the points redraw in one frame and the counts change in place. |
+| 2. Store select, with fly-to | The map camera | From the index, the camera travels to the store and shows it in its region, at zoom 9 (or closer, if the reader is already closer), among its neighbours. If it's already on screen at zoom 8 or closer, it eases (`--dur-camera` × 0.45). Otherwise it flies, out and back in (`flyTo`, `--dur-camera`), so the reader sees where in the country the store is. The amber book, its callout and the lit grid letters appear at once, with no pulse. A click on the map selects without moving the camera. |
+| 3. Filter change | The map camera, sometimes | Choosing a province turns to its regional plate: the camera fits the province's stores (2nd to 98th percentile, so one misplaced point can't stretch it) over `--dur-camera` × 0.6. "Show all", or choosing the same province again, turns back to the national plate, as does "Unplaced". Search and specialty filters move nothing: the points redraw in one frame and the counts change in place. |
 | 4. Theme switch | The whole page | One crossfade over `--dur-move` (View Transitions, in [lib/useTheme.ts](../../lib/useTheme.ts)), while the map diffs its new palette in over the same duration (the style's `transition`). Browsers without View Transitions swap at once. |
 
 ### Reduced motion and the admin
@@ -214,7 +214,13 @@ Comfortable is the default everywhere else. Don't set density per component. If 
 
 ## Layout frames
 
-- **Plate (home)**: the map fills a double neatline (outer `line-strong`, inner `ink-faint`). The title block sits inside the top-left corner, the theme control top right, and the credits run along the foot margin under the inner neatline. The index panel (384px) sits to the right behind a single neatline. Under 768px the map fills the screen inside a single thin neatline, with a compact title box, and the panel becomes a bottom sheet with peek, half and full states.
+- **Plate (home)**: the map fills a double neatline (outer `line-strong`, inner `ink-faint`) with an 18px margin band between them ([PlateFrame](../../components/map/PlateFrame.tsx)). The band carries the plate grid, ten lettered columns (A–J) along the top and eight numbered rows down the left, fixed to the geography ([lib/map/plateGrid.ts](../../lib/map/plateGrid.ts)). It also carries the graticule's degrees along the bottom (°W) and right (°N), where the meridians and parallels drawn on the map meet the frame. Ticks and labels slide with a pan and rescale with a zoom, and the graticule's spacing follows the zoom from 10° down to a minute ([lib/map/graticule.ts](../../lib/map/graticule.ts)). Every store has a grid reference (L'Euguélionne is H7). The selected store's letter and number turn amber, and its entry shows the reference in a small box beside "Back to the index".
+  - The **title block** sits inside the top-left corner. It holds the imprint in tracked caps, the plate rule, "Independent Bookstores of Canada", the legend line in figures ("Plate 1 · 852 stores mapped of 1,072 recorded", or what the filters show), a segmented **scale bar** true at the centre of the view that rescales on zoom ([ScaleBar](../../components/map/ScaleBar.tsx)), and the projection note with the revision date.
+  - The theme control and square **zoom buttons** sit top right.
+  - The **credits** (Map data © OpenStreetMap, the site links and the imprint) close the index panel.
+  - The index panel (384px) sits to the right behind a single neatline. Its running head reads *Index to Plate 1* and "Gazetteer". Its sections are Find, the counts, Provinces and territories (west to east, then *Unplaced*), the Legend, Specialty, Open now and Under the hood. Section heads are Jost 600 at 13px.
+  - **Markers**: the open-book glyph in moss with a land halo, and a superscript count where two or more records share a point. **Clusters** are proportional circles: open moss rings at 12% fill whose area is proportional to the count, drawn largest first, lettered in figures from about seven stores, dissolving to books at about zoom 10. **Selected**: the book turns amber and grows, with a callout, a hairline leader to the name in the marginal italic and the grid reference and record count in figures ([SelectionCallout](../../components/map/SelectionCallout.tsx)). The national plate names provinces (full names in spaced caps), not cities, and names the United States and Greenland faintly.
+  - Under 768px the map fills the screen inside a single thin neatline, with a compact title box and no band. The panel becomes a bottom sheet with peek, half and full states, and its peek leads with Find and the counts.
 - **Page shell (content routes)**: a running head (wordmark, a breadcrumb starting from the plate mark and "Plate 1", About, Suggest a store, theme) over a neatline, the page, then a colophon. The plate mark plus "Plate 1" is the way back to the map.
 - **Compilation office (admin)**: a 216px left rail (wordmark, *Compilation office*, nav with a moss current rule, and at the foot the theme control, the public-atlas link and the Clerk UserButton), with content at full width. Under 768px the rail becomes a top strip with scrolling tabs.
 
@@ -227,7 +233,7 @@ These ban the patterns in AUDIT.md. Each line names its entry.
 | Mono uppercase `tracking-widest` for labels, links, buttons, taglines or status lines (F-TYPE-1) | Sentence-case Jost for labels and links. Mono only for figures |
 | `rounded-full` pills for tags, toggles or close buttons (F-SHAPE-1) | Square: a moss bullet plus a word for tags, the square switch and segmented control |
 | A `rounded-md border bg-bg-raised` box around every block (F-REPEAT-1, F-ABOUT-1) | A rule plus a heading. Box only the title block, slips and dialogs |
-| A header bar, a boxed map and a footer bar around the map (F-FRAME-1) | The plate frame, with the title block and credits inside it |
+| A header bar, a boxed map and a footer bar around the map (F-FRAME-1) | The plate frame, with the title block inside it and the credits at the foot of the index |
 | Radial glows, gradient bars, backdrop blur or shadows (F-FOUND-4) | Flat tone steps and neatlines |
 | The shadcn `ring-3 ring-ring/50` halo or 10px corners (F-FOUND-1) | The 2px square moss outline and radius 0 |
 | Amber links, amber counts, amber close buttons (F-COLOR-1) | Moss links. Amber once, for the selected or located thing |

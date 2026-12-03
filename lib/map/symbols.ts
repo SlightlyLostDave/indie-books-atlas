@@ -10,7 +10,6 @@ import type { Map as MapboxMap } from "mapbox-gl";
 /** Image ids, registered once per style load. */
 export const SYMBOL = {
   book: "atlas-book",
-  disc: "atlas-disc",
   locator: "atlas-locator",
   ring: "atlas-ring",
 } as const;
@@ -19,8 +18,6 @@ export const SYMBOL = {
 export const SYMBOL_SIZE = {
   /** The open-book glyph's width. */
   book: 18,
-  /** The cluster disc's diameter. */
-  disc: 32,
   /** The locator's outer diameter, ticks included. */
   locator: 40,
   /** The hover ring's diameter. */
@@ -124,11 +121,6 @@ function images() {
     ctx.scale(s, s);
     ctx.fill(new Path2D(BOOK_PATH));
   });
-  const disc = sdfImage(SYMBOL_SIZE.disc, SYMBOL_SIZE.disc, (ctx) => {
-    ctx.beginPath();
-    ctx.arc(0, 0, SYMBOL_SIZE.disc / 2, 0, Math.PI * 2);
-    ctx.fill();
-  });
   // The locator: a hairline ring with four registration ticks, like the
   // crosshair a cartographer draws to fix a point.
   const locator = sdfImage(SYMBOL_SIZE.locator, SYMBOL_SIZE.locator, (ctx) => {
@@ -157,7 +149,7 @@ function images() {
     ctx.arc(0, 0, SYMBOL_SIZE.ring / 2 - 1, 0, Math.PI * 2);
     ctx.stroke();
   });
-  cache = { [SYMBOL.book]: book, [SYMBOL.disc]: disc, [SYMBOL.locator]: locator, [SYMBOL.ring]: ring };
+  cache = { [SYMBOL.book]: book, [SYMBOL.locator]: locator, [SYMBOL.ring]: ring };
   return cache;
 }
 

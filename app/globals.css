@@ -95,14 +95,17 @@
   --dur-camera: 1400ms;
   --ease-plate: cubic-bezier(0.2, 0, 0, 1);
 
-  /* Plate frame (home): outer neatline inset, margin band, foot band */
-  --plate-inset: 10px;
-  --plate-band: 14px;
-  --plate-foot: 30px;
+  /* Plate frame (home): outer neatline inset, and the margin band that
+     carries the grid letters and degrees (components/map/PlateFrame.tsx). */
+  --plate-inset: 14px;
+  --plate-band: 18px;
   --plate-o: calc(var(--plate-inset) + var(--plate-band));
-  --plate-o-foot: calc(var(--plate-inset) + var(--plate-foot));
   --panel-w: 24rem;
   --sheet-peek: 9.5rem;
+
+  /* Canada's land on the map, for halos drawn over it in the page (the
+     selection callout). Keep in step with `land` in lib/map/palette.ts. */
+  --map-land: color-mix(in srgb, var(--ink) 7%, var(--bg-raised));
 }
 
 @media (max-width: 767.98px) {
@@ -110,7 +113,6 @@
     --gutter: 1.125rem;
     --plate-inset: 6px;
     --plate-band: 0px;
-    --plate-foot: 0px;
   }
 }
 
@@ -163,6 +165,8 @@
 
   --primary-hover: var(--moss-deep);
   --primary-hover-line: var(--moss-deep);
+
+  --map-land: var(--bg-raised);
 }
 
 @theme inline {

@@ -12,8 +12,10 @@ interface MapPanelProps {
   /** Changes whenever a different store is selected (or cleared). */
   entryKey: string | null;
   onBack: () => void;
-  /** Shown at the foot of the sheet on mobile only (on desktop it's in the plate margin). */
-  mobileFooter?: ReactNode;
+  /** The selected store's plate grid reference ("H7"), boxed in the running head. */
+  gridLabel?: string | null;
+  /** Shown at the foot of the panel, under its contents (the credits). */
+  footer?: ReactNode;
   children: ReactNode;
 }
 
@@ -43,7 +45,7 @@ function sheetHeights() {
  * If focus was in the panel (or was lost with the control that made the
  * swap), it moves to the new contents' heading, marked `data-panel-focus`.
  */
-export default function MapPanel({ mode, entryKey, onBack, mobileFooter, children }: MapPanelProps) {
+export default function MapPanel({ mode, entryKey, onBack, gridLabel = null, footer, children }: MapPanelProps) {
   const [sheet, setSheet] = useState<SheetState>("peek");
   const [prevKey, setPrevKey] = useState(entryKey);
   const asideRef = useRef<HTMLElement>(null);
@@ -165,15 +167,29 @@ export default function MapPanel({ mode, entryKey, onBack, mobileFooter, childre
         className="flex shrink-0 touch-none items-baseline justify-between gap-3 border-b border-ink-faint px-[1.125rem] pb-2.5 md:touch-auto md:px-7 md:pt-5"
       >
         {mode === "entry" ? (
-          <button
-            type="button"
-            onClick={onBack}
-            className="text-ui text-moss underline decoration-transparent underline-offset-[3px] transition-colors duration-(--dur-quick) hover:decoration-current"
-          >
-            ← Back to the index
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={onBack}
+              className="text-ui text-moss underline decoration-transparent underline-offset-[3px] transition-colors duration-(--dur-quick) hover:decoration-current"
+            >
+              ← Back to the index
+            </button>
+            {gridLabel && (
+              <span
+                title="Plate 1 grid reference"
+                className="border border-ink-faint px-1.5 py-0.5 font-mono text-[0.75rem] leading-none font-medium text-ink"
+              >
+                <span className="sr-only">Grid reference </span>
+                {gridLabel}
+              </span>
+            )}
+          </>
         ) : (
-          <span className="font-display text-[0.9375rem] text-ink-dim italic lining-nums">Index to Plate 1</span>
+          <>
+            <span className="font-display text-[0.9375rem] text-ink-dim italic lining-nums">Index to Plate 1</span>
+            <span className="font-mono text-label text-ink-quiet">Gazetteer</span>
+          </>
         )}
       </div>
 
@@ -190,7 +206,7 @@ export default function MapPanel({ mode, entryKey, onBack, mobileFooter, childre
         >
           {children}
         </div>
-        {mobileFooter && <div className="md:hidden">{mobileFooter}</div>}
+        {footer}
       </div>
     </aside>
   );

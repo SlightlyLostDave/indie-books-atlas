@@ -20,12 +20,14 @@ interface Rgba {
 function parseColor(value: string): Rgba {
   const v = value.trim();
   if (v.startsWith("#")) {
-    const hex = v.length === 4 ? [...v.slice(1)].map((c) => c + c).join("") : v.slice(1, 7);
+    // #rgb, #rgba, #rrggbb or #rrggbbaa (the CSS build can serialise rgba() tokens as the last).
+    const short = v.length === 4 || v.length === 5;
+    const hex = short ? [...v.slice(1)].map((c) => c + c).join("") : v.slice(1);
     return {
       r: parseInt(hex.slice(0, 2), 16),
       g: parseInt(hex.slice(2, 4), 16),
       b: parseInt(hex.slice(4, 6), 16),
-      a: 1,
+      a: hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1,
     };
   }
   const m = v.match(/rgba?\(([^)]+)\)/);
@@ -75,6 +77,9 @@ export interface MapPalette {
   roadAbroad: string;
   boundary: string;
   provinceBoundary: string;
+  /** Coastline and lake shores. */
+  coast: string;
+  graticule: string;
   /** Halo behind every label: the land it sits on. */
   halo: string;
   ink: string;
@@ -101,20 +106,26 @@ export function readMapPalette(theme: MapTheme): MapPalette {
   const moss = t("--moss");
   const mossDeep = t("--moss-deep");
   const amber = t("--amber");
-  const info = t("--info");
+
+  // Mapbox reads rgb()/rgba() but not 8-digit hex, so the alpha tokens are re-serialised.
+  const line = toCss(parseColor(t("--line")));
+  const lineStrong = toCss(parseColor(t("--line-strong")));
 
   const dark = theme === "dark";
-  // Light: Canada is the paper (bg-raised), its neighbours a step down.
-  // Dark: Canada lifts a tone above bg-raised; its neighbours and the sea sink.
-  const land = dark ? mix(raised, ink, 0.05) : raised;
-  const neighbour = dark ? mix(bg, raised, 0.4) : step;
+  // The plate's tones (docs/design/directions/a-plate/style.css). Canada is
+  // the paper; the sea is a half step back and the neighbours sit between.
+  // Dark: land lifts 7% toward ink, the sea is the page, the neighbours 3%.
+  // Light: land is bg-raised, the sea a moss-tinted step, the neighbours bg.
+  // `land` must match --map-land in app/globals.css.
+  const land = dark ? mix(raised, ink, 0.07) : raised;
+  const neighbour = dark ? mix(bg, ink, 0.03) : bg;
 
   return {
     theme,
     land,
     neighbour,
-    water: dark ? mix(bg, info, 0.075) : mix(step, info, 0.2),
-    waterLabel: dark ? mix(inkFaint, info, 0.45) : mix(inkDim, info, 0.55),
+    water: dark ? bg : mix(step, moss, 0.07),
+    waterLabel: inkFaint,
     park: mix(land, moss, dark ? 0.1 : 0.12),
     parkLabel: moss,
     building: mix(land, ink, dark ? 0.07 : 0.06),
@@ -122,7 +133,9 @@ export function readMapPalette(theme: MapTheme): MapPalette {
     roadMajor: mix(land, ink, dark ? 0.24 : 0.22),
     roadAbroad: mix(neighbour, ink, dark ? 0.08 : 0.08),
     boundary: inkFaint,
-    provinceBoundary: alpha(inkFaint, 0.8),
+    provinceBoundary: lineStrong,
+    coast: alpha(moss, 0.45),
+    graticule: line,
     halo: land,
     ink,
     inkDim,
